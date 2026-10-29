@@ -1,0 +1,4 @@
+sku,name,price,unit_cost,holding_rate_annual,order_cost,initial_stock
+TSHIRT-BIO,T-shirt coton bio,25.0,9.0,0.25,40.0,187
+MUG-CERAM,Mug céramique,14.0,4.5,0.25,30.0,67
+SAC-TOILE,Sac en toile,19.0,6.0,0.25,60.0,92
