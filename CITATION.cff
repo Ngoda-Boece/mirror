@@ -1,0 +1,15 @@
+cff-version: 1.2.0
+message: "If you use MIRROR, please cite it as below."
+title: "MIRROR: a simulation lab for restocking decisions"
+abstract: "A simplified digital twin of a small online shop that compares restocking policies under several demand hypotheses with common random numbers, stress tests and sensitivity analysis. Every experiment is stored and reproducible."
+type: software
+authors:
+  - family-names: "Ngoda Lontsi"
+    given-names: "Ael Boece"
+    alias: "Ngoda-Boece"
+    website: "https://ngoda-boece.pages.dev/en/"
+repository-code: "https://github.com/Ngoda-Boece/mirror"
+license: Apache-2.0
+version: "1.0.0"
+date-released: "2026-12-06"
+keywords: [simulation, digital-twin, inventory, monte-carlo, simpy, decision-making]
