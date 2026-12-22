@@ -10,7 +10,7 @@ from . import analysis
 from .config import ExperimentConfig, ProductAssumptions
 from .experiment import results_hash, timed_run
 from .scenarios import candidate_policies, demand_hypotheses, stress_scenarios
-from .storage import Store
+from .storage import Store, versions
 
 
 def default_config(products: list[ProductAssumptions], start_weekday: int, *, seed: int = 42,
@@ -70,4 +70,5 @@ def reproduce(store: Store, exp_id: int) -> dict:
     new_hash = results_hash(df)
     return {"experiment_id": exp_id, "stored_hash": meta["results_hash"], "new_hash": new_hash,
             "identical": new_hash == meta["results_hash"] and results_hash(stored_df) == new_hash,
-            "duration_s": dt, "versions_at_save": meta["versions"]}
+            "duration_s": dt, "versions_at_save": meta["versions"],
+            "versions_now": versions()}

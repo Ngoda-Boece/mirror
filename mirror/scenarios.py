@@ -13,6 +13,8 @@ import numpy as np
 from .config import ExperimentConfig, PolicySpec, ProductAssumptions, ScenarioSpec
 from .model import SkuWorld, World
 
+MAX_DAILY_DEMAND = 700.0
+
 
 def demand_means(p: ProductAssumptions, scen: ScenarioSpec, level: float,
                  horizon: int, start_weekday: int) -> np.ndarray:
@@ -89,6 +91,10 @@ def _poisson_from_uniform(lam: np.ndarray, u: np.ndarray) -> np.ndarray:
     « demande +x% » sont ainsi couplés de façon monotone au scénario de référence.
     """
     lam = np.asarray(lam, dtype=float)
+    if not np.isfinite(lam).all() or (lam > MAX_DAILY_DEMAND).any():
+        # exp(-lam) vaut 0 au-delà d'environ 745 : l'inversion renverrait 10 000 unités sans le dire.
+        raise ValueError(f"demande journalière hors du domaine du modèle (max {MAX_DAILY_DEMAND:.0f} "
+                         f"unités/jour, obtenu {np.max(lam):.0f}) : résultats non fiables, simulation arrêtée")
     k = np.zeros(lam.shape, dtype=int)
     p = np.exp(-lam)
     cdf = p.copy()

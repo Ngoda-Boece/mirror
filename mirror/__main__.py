@@ -72,7 +72,10 @@ def full_analysis(ds, ds_hash, store, *, n, seed, horizon, n_sens, truth=None, o
         sens_tab.to_csv(out_dir / "sensitivity.csv", index=False)
         print(f"Rapport écrit : {out_dir / 'example_analysis.md'}")
     print(f"Validation : {sum(c['réussi'] for c in checks)}/{len(checks)} ; reproduction identique : {repro['identical']}")
-    return report
+    ok = repro["identical"] and all(c["réussi"] for c in checks)
+    if not ok:
+        print("ATTENTION : contrôle ou reproduction en échec, ces résultats ne sont pas fiables.", file=sys.stderr)
+    return ok
 
 
 def main(argv=None):
@@ -85,7 +88,8 @@ def main(argv=None):
         p.add_argument("--seed", type=int, default=42)
         p.add_argument("--horizon", type=int, default=90)
         p.add_argument("--n-sens", type=int, default=300)
-        p.add_argument("--out", default=str(ROOT / "examples"))
+        # « run » n'écrit pas dans examples/ : ce dossier contient l'analyse de référence publiée.
+        p.add_argument("--out", default=str(ROOT / ("examples" if name == "demo" else "resultats")))
         if name == "run":
             p.add_argument("--data", required=True, help="dossier contenant les 3 CSV")
     sub.add_parser("validate")
@@ -93,6 +97,8 @@ def main(argv=None):
     p = sub.add_parser("reproduce")
     p.add_argument("id", type=int)
     a = ap.parse_args(argv)
+    if a.cmd in ("demo", "run") and (min(a.n, a.n_sens) < 2 or a.horizon < 1):
+        ap.error("--n et --n-sens doivent valoir au moins 2, --horizon au moins 1")
     store = Store(a.db)
 
     if a.cmd == "validate":
@@ -116,7 +122,11 @@ def main(argv=None):
         data.save_dataset_csv(ds, ROOT / "data" / "demo")
         source = "démo fictive (générée)"
     else:
-        ds, truth = data.load_dataset_csv(a.data), None
+        try:
+            ds, truth = data.load_dataset_csv(a.data), None
+        except (OSError, ValueError) as exc:  # fichier absent, vide, mal encodé ou mal formé
+            print(f"Données refusées : {exc}")
+            return 1
         source = f"import CSV {a.data}"
     errors = data.validate_dataset(ds)
     if errors:
@@ -125,9 +135,11 @@ def main(argv=None):
     ds_hash = data.dataset_hash(ds)
     store.save_dataset(ds, ds_hash, source)
     print(DISCLAIMER)
-    full_analysis(ds, ds_hash, store, n=a.n, seed=a.seed, horizon=a.horizon, n_sens=a.n_sens,
-                  truth=truth, out_dir=a.out)
-    return 0
+    for w in data.dataset_warnings(ds):
+        print(f"ATTENTION : {w}", file=sys.stderr)
+    ok = full_analysis(ds, ds_hash, store, n=a.n, seed=a.seed, horizon=a.horizon, n_sens=a.n_sens,
+                       truth=truth, out_dir=a.out)
+    return 0 if ok else 1
 
 
 if __name__ == "__main__":

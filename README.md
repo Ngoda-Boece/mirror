@@ -13,7 +13,7 @@ plusieurs **hypothèses de demande**, puis les éprouver dans des **scénarios d
 ```powershell
 cd C:\Users\HP\projects\mirror
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements.lock.txt   # versions exactes, testées avec Python 3.11
 ```
 
 (Linux/macOS : `.venv/bin/python` au lieu de `.venv\Scripts\python`.)
@@ -28,7 +28,7 @@ python -m venv .venv
 # stress tests, sensibilité, validation, reproduction -> examples\example_analysis.md
 .venv\Scripts\python -m mirror demo --n 1000 --seed 42
 
-# Même analyse sur vos propres CSV
+# Même analyse sur vos propres CSV -> resultats\ (ignoré par Git ; --out pour changer)
 .venv\Scripts\python -m mirror run --data chemin\vers\dossier
 
 # Contrôles sur cas à résultat connu
@@ -82,6 +82,17 @@ python -m venv .venv
 `purchase_orders.csv` : `sku`, `order_date`, `receipt_date` (vide si non reçue), `qty`.
 
 Un exemple complet est écrit dans `data/demo/` par `python -m mirror demo`.
+
+## Dépannage
+
+| Symptôme | Que faire |
+|---|---|
+| `Données refusées` | Le message nomme le fichier et la colonne. CSV en UTF-8, séparés par des virgules |
+| `jour(s) sans ligne` | Ajouter les jours sans vente avec `units_sold = 0`, sinon la demande est surestimée |
+| `demande journalière hors du domaine du modèle` | Le tirage est limité à 700 unités/jour/produit : simuler en lots (ex. par carton) |
+| `reproduce` renvoie `identical: false` | Comparer `versions_at_save` et `versions_now`, puis réinstaller `requirements.lock.txt` |
+
+`requirements.txt` donne les bornes acceptées, `requirements.lock.txt` les versions exactes qui reproduisent les empreintes.
 
 ## Structure
 

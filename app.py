@@ -49,8 +49,12 @@ if source == "Démo fictive":
 else:
     files = {k: st.sidebar.file_uploader(f, type="csv") for k, f in data.FILES.items()}
     if all(files.values()):
-        ds = {k: pd.read_csv(StringIO(f.getvalue().decode("utf-8")),
-                             keep_default_na=(k != "purchase_orders")) for k, f in files.items()}
+        try:
+            ds = {k: pd.read_csv(StringIO(f.getvalue().decode("utf-8-sig")),
+                                 keep_default_na=(k != "purchase_orders")) for k, f in files.items()}
+        except ValueError as exc:  # encodage, fichier vide ou mal formé
+            st.error(f"Fichier CSV illisible (UTF-8 et virgules attendus) : {exc}")
+            st.stop()
     st.sidebar.caption("Format : voir README (products.csv, sales.csv, purchase_orders.csv).")
 
 st.title("MIRROR — double numérique simplifié d'une boutique en ligne")
@@ -63,6 +67,8 @@ errors = data.validate_dataset(ds)
 if errors:
     st.error("Données refusées :\n\n- " + "\n- ".join(errors))
     st.stop()
+for w in data.dataset_warnings(ds):
+    st.warning(w)
 ds_hash = data.dataset_hash(ds)
 store.save_dataset(ds, ds_hash, "démo fictive" if source == "Démo fictive" else "import CSV")
 start_weekday = (pd.to_datetime(ds["sales"]["date"]).max() + pd.Timedelta(days=1)).weekday()

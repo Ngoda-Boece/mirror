@@ -110,9 +110,20 @@ def validate_dataset(ds: dict[str, pd.DataFrame]) -> list[str]:
     p, s, po = ds["products"], ds["sales"], ds["purchase_orders"]
     if p["sku"].duplicated().any():
         errors.append("products.csv : SKU en double")
-    for c in ["price", "unit_cost", "holding_rate_annual", "order_cost", "initial_stock"]:
-        if (pd.to_numeric(p[c], errors="coerce").isna()).any() or (p[c] < 0).any():
-            errors.append(f"products.csv : valeurs invalides ou négatives dans {c}")
+    if p.empty or s.empty:
+        return errors + ["products.csv ou sales.csv : aucune ligne"]
+    unreadable = False
+    for key, df, cols in (("products", p, ["price", "unit_cost", "holding_rate_annual", "order_cost", "initial_stock"]),
+                          ("sales", s, ["units_sold", "stock_end"])):
+        for c in cols:
+            values = pd.to_numeric(df[c], errors="coerce")
+            if values.isna().any():
+                errors.append(f"{FILES[key]} : valeurs manquantes ou illisibles dans {c}")
+                unreadable = True
+            elif (values < 0).any():
+                errors.append(f"{FILES[key]} : nombres négatifs dans {c}")
+    if unreadable:  # les contrôles suivants supposent des nombres
+        return errors
     if (p["price"] <= p["unit_cost"]).any():
         errors.append("products.csv : prix <= coût pour au moins un produit (marge nulle/négative)")
     unknown = set(s["sku"]) - set(p["sku"])
@@ -120,22 +131,40 @@ def validate_dataset(ds: dict[str, pd.DataFrame]) -> list[str]:
         errors.append(f"sales.csv : SKU inconnus {sorted(unknown)}")
     if pd.to_datetime(s["date"], errors="coerce").isna().any():
         errors.append("sales.csv : dates illisibles")
-    if (s["units_sold"] < 0).any() or (s["stock_end"] < 0).any():
-        errors.append("sales.csv : ventes ou stocks négatifs")
     if s.duplicated(["date", "sku"]).any():
         errors.append("sales.csv : plusieurs lignes pour un même (date, sku)")
     rec = po[po["receipt_date"].notna() & (po["receipt_date"].astype(str) != "")]
-    lt = (pd.to_datetime(rec["receipt_date"]) - pd.to_datetime(rec["order_date"])).dt.days
-    if (lt < 1).any():
+    ordered, received = (pd.to_datetime(rec[c], errors="coerce", format="mixed") for c in ("order_date", "receipt_date"))
+    if ordered.isna().any() or received.isna().any():
+        errors.append("purchase_orders.csv : dates illisibles")
+    if ((received - ordered).dt.days < 1).any():
         errors.append("purchase_orders.csv : délai de livraison < 1 jour")
     for sku in p["sku"]:
         if (rec["sku"] == sku).sum() == 0:
             errors.append(f"purchase_orders.csv : aucun délai observé pour {sku}")
+        if ((s["sku"] == sku) & (s["stock_end"] > 0)).sum() < 2:
+            errors.append(f"sales.csv : moins de 2 jours de vente sans rupture pour {sku}, demande impossible à estimer")
     return errors
+
+
+def dataset_warnings(ds: dict[str, pd.DataFrame]) -> list[str]:
+    """Données acceptées mais qui peuvent fausser l'estimation (à appeler après validate_dataset)."""
+    out = []
+    dates = pd.to_datetime(ds["sales"]["date"])
+    span = (dates.max() - dates.min()).days + 1
+    for sku, g in ds["sales"].groupby("sku"):
+        missing = span - len(g)
+        if missing:
+            out.append(f"sales.csv : {missing} jour(s) sans ligne pour {sku} sur {span}. Si ce sont des jours sans "
+                       "vente, ajoutez-les avec units_sold = 0 : sinon la demande est surestimée.")
+    return out
 
 
 def load_dataset_csv(folder: str | Path) -> dict[str, pd.DataFrame]:
     folder = Path(folder)
+    absent = [f for f in FILES.values() if not (folder / f).is_file()]
+    if absent:
+        raise FileNotFoundError(f"fichier(s) absent(s) de {folder} : {', '.join(absent)}")
     return {k: pd.read_csv(folder / f, keep_default_na=False if k == "purchase_orders" else True)
             for k, f in FILES.items()}
 
